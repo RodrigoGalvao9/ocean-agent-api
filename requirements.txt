@@ -145,7 +145,7 @@ langsmith==0.16.1
     # via langchain-core
 mcp==1.30.0
     # via ocean-agent-api (pyproject.toml)
-openai==3.58.0
+openai==3.60.0
     # via langchain-openai
 opentelemetry-api==1.45.2
     # via
