@@ -1,0 +1,47 @@
+# Path-based labels, applied by .github/workflows/labeler.yml.
+# This file owns ONLY labels that are fully determined by the files a PR touches.
+# Type labels (bug, enhancement, ...) come from the PR title, see the workflow.
+
+"area: agent":
+  - changed-files:
+      - any-glob-to-any-file: ["src/agent/**"]
+
+"area: api":
+  - changed-files:
+      - any-glob-to-any-file: ["src/api/**", "src/main.py"]
+
+"area: mcp":
+  - changed-files:
+      - any-glob-to-any-file: ["src/mcp/**"]
+
+"area: conversations":
+  - changed-files:
+      - any-glob-to-any-file: ["src/conversations/**"]
+
+"area: config":
+  - changed-files:
+      - any-glob-to-any-file: ["src/core/**", ".env.example"]
+
+"area: observability":
+  - changed-files:
+      - any-glob-to-any-file: ["monitoring/**"]
+
+"area: docker":
+  - changed-files:
+      - any-glob-to-any-file: ["Dockerfile", "docker-compose.yml", ".dockerignore"]
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file: ["pyproject.toml", "requirements.txt"]
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ["docs/**", "README.md"]
+
+tests:
+  - changed-files:
+      - any-glob-to-any-file: ["tests/**"]
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file: [".github/**"]
