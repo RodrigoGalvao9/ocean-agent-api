@@ -75,6 +75,7 @@ async def test_complex_answer_is_rejected_by_deterministic_review():
         return_value={
             "status": "ok",
             "source": "Open-Meteo Marine",
+            "attribution": "Dados meteorológicos por Open-Meteo.com (CC BY 4.0)",
             "retrieved_at": "2026-11-22T12:00:00Z",
             "data": {"wave_height_m": 1.2},
         }
@@ -122,7 +123,9 @@ async def test_complex_answer_is_rejected_by_deterministic_review():
         result = await agent.run("posso sair com segurança hoje?")
 
     assert "Não consegui confirmar esta resposta" in result.text
-    assert [s.name for s in result.sources] == ["Open-Meteo Marine"]
+    # A rejected answer carries neither the sources nor the attribution footer.
+    assert "Atribuição" not in result.text
+    assert result.sources == []
 
 
 async def test_no_allowed_tools_means_no_answer_from_memory():
