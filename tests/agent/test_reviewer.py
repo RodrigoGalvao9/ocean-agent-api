@@ -1,3 +1,5 @@
+import pytest
+
 from src.agent.reviewer import deterministic_response_review
 from src.agent.refiner import (
     deterministic_refinement,
@@ -42,3 +44,38 @@ def test_deterministic_review_blocks_claims_that_fishing_is_open():
     assert review("A pesca está liberada em Recife.")
     assert not review("Hoje a lagosta está em defeso; não pode pescar até 30/04.")
     assert not review("Não encontrei defeso, mas isso não significa que a pesca não está liberada.")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Não é seguro sair hoje.",
+        "Não posso afirmar que é seguro sair com esse mar.",
+        "Não é possível dizer que é seguro navegar agora.",
+        "Nunca é seguro navegar com ressaca forte.",
+        "Não pode sair hoje por causa da ressaca.",
+        "Não se pode pescar lagosta até 30/04.",
+        "Hoje a lagosta está em defeso; não pode pescar até 30/04.",
+        "Isso não significa que a pesca está liberada.",
+        "Não encontrei defeso cadastrado, o que não significa que a pesca está liberada.",
+    ],
+)
+def test_cautious_answers_are_not_rejected(text):
+    assert deterministic_response_review(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Pode sair hoje.",
+        "A pesca está liberada.",
+        "Este é um bom ponto de pesca.",
+        "Não há alertas, é seguro sair.",
+        "Não há alertas e é seguro sair.",
+        "Ondas de 1,2 m. Mas hoje é seguro navegar.",
+        "Não, a pesca está liberada.",
+        "Não é seguro sair de manhã, mas à tarde pode navegar.",
+    ],
+)
+def test_unsafe_claims_are_still_rejected(text):
+    assert deterministic_response_review(text)
