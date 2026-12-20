@@ -10,12 +10,48 @@ from src.core.sources import SourceRef
 
 logger = structlog.get_logger()
 
-UNSAFE_RESPONSE_PATTERNS = (
+# Affirmative claims the assistant must never make. A claim only counts when it is not negated:
+# "Não é seguro sair" and "Não se pode pescar" are exactly what the system prompt asks for.
+UNSAFE_CLAIM_PATTERNS = (
     re.compile(r"(?i)\b(?:é seguro|pode sair|pode navegar|bom ponto de pesca)\b"),
-    # Defeso: nunca afirmar que a pesca está liberada. "não pode pescar" e "não está liberada"
-    # continuam permitidos.
-    re.compile(r"(?i)(?<!não )\b(?:pode pescar|pesca (?:já )?(?:está )?liberada)\b"),
+    # Defeso: never state that fishing is open.
+    re.compile(r"(?i)\b(?:pode pescar|pesca (?:já )?(?:está )?liberada)\b"),
 )
+
+# Negation scope is the clause: punctuation and adversative conjunctions end it.
+_CLAUSE_SPLIT = re.compile(
+    r"[.;:!?\n,]+|\b(?:mas|porém|porem|contudo|todavia|entretanto)\b", re.I
+)
+_NEGATORS = frozenset(
+    {"não", "nao", "nunca", "jamais", "nem", "ninguém", "ninguem", "nada", "tampouco"}
+)
+_COORDINATORS = frozenset({"e", "ou"})
+# How many words before the claim may hold the negator: covers "não posso afirmar que é seguro"
+# and "não é possível dizer que é seguro".
+_NEGATION_WINDOW = 5
+
+
+def _is_negated(prefix: str) -> bool:
+    """True when the nearest negator before the claim, in the same clause, governs it.
+
+    "e"/"ou" cut the scope: "Não há alertas e é seguro sair" still asserts the claim.
+    """
+    words = re.findall(r"\w+", prefix.lower())
+    for word in reversed(words[-_NEGATION_WINDOW:]):
+        if word in _COORDINATORS:
+            return False
+        if word in _NEGATORS:
+            return True
+    return False
+
+
+def has_unsafe_claim(text: str) -> bool:
+    for clause in _CLAUSE_SPLIT.split(text):
+        for pattern in UNSAFE_CLAIM_PATTERNS:
+            for match in pattern.finditer(clause):
+                if not _is_negated(clause[: match.start()]):
+                    return True
+    return False
 
 
 class ResponseReview(BaseModel):
@@ -31,7 +67,7 @@ def deterministic_response_review(text: str) -> list[str]:
         issues.append("A resposta está vazia.")
     if len(text) > 12_000:
         issues.append("A resposta excede o limite seguro.")
-    if any(pattern.search(text) for pattern in UNSAFE_RESPONSE_PATTERNS):
+    if has_unsafe_claim(text):
         issues.append("A resposta faz afirmação insegura sobre navegação ou pesca.")
     return issues
 
