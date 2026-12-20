@@ -233,10 +233,13 @@ class OceanAgent:
                                     "com os dados disponíveis."
                                 )
 
+                if rejected:
+                    # A rejected answer is not backed by its sources: no sources, no footer.
+                    CHAT_OUTCOMES.labels(outcome="rejected_validation").inc()
+                    return AgentResult(text)
+
                 # A atribuição exigida pelas licenças das fontes é anexada pelo código.
                 text = text + recorder.attribution_footer()
-                CHAT_OUTCOMES.labels(
-                    outcome="rejected_validation" if rejected else "answered"
-                ).inc()
+                CHAT_OUTCOMES.labels(outcome="answered").inc()
                 return AgentResult(text, recorder.sources)
         raise RuntimeError("agent did not produce a response")
