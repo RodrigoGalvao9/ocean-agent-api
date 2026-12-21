@@ -7,7 +7,7 @@ docker build -t ocean-agent-api .
 docker run --env-file .env -p 8000:8000 ocean-agent-api
 ```
 
-O Docker Compose disponibiliza Redis, worker, Redis Insight, Prometheus e Grafana:
+O Docker Compose disponibiliza Redis, Redis Insight, Prometheus e Grafana:
 
 ```powershell
 docker compose up -d

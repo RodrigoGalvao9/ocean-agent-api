@@ -20,8 +20,6 @@ anyio==4.16.0
     #   sse-starlette
     #   starlette
     #   watchfiles
-arq==0.28.0
-    # via ocean-agent-api (pyproject.toml)
 attrs==26.1.0
     # via
     #   jsonschema
@@ -40,9 +38,7 @@ cffi==2.1.1
 charset-normalizer==3.5.3
     # via requests
 click==8.5.1
-    # via
-    #   arq
-    #   uvicorn
+    # via uvicorn
 colorama==0.4.6
     # via pytest
 cryptography==51.0.1
@@ -64,8 +60,6 @@ h11==0.16.0
     #   httpcore
     #   httpcore2
     #   uvicorn
-hiredis==3.5.0
-    # via redis
 httpcore==1.0.9
     # via httpx
 httpcore2==2.16.2
@@ -235,15 +229,14 @@ python-dotenv==1.2.4
     #   uvicorn
 python-multipart==0.0.34
     # via mcp
-pywin32==312 ; sys_platform == "win32"
+pywin32==312
     # via mcp
 pyyaml==6.0.4
     # via
     #   langchain-core
     #   uvicorn
-redis[hiredis]==5.3.1
+redis==5.3.1
     # via
-    #   arq
     #   fakeredis
     #   ocean-agent-api (pyproject.toml)
 referencing==0.37.0

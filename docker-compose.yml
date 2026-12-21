@@ -1,6 +1,6 @@
-# Infra local do Ocean: Redis + worker + Prometheus + Grafana.
+# Infra local do Ocean: Redis + Prometheus + Grafana.
 #
-#   docker compose up -d                 # Redis, worker, Prometheus, Grafana
+#   docker compose up -d                 # Redis, Prometheus, Grafana
 #   docker compose --profile api up -d   # inclui a API em container (opcional)
 #
 # Por padrão a API roda no seu terminal (uvicorn), com REDIS_URL=redis://localhost:6379/0.
@@ -28,22 +28,6 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:5540:5540"
-
-  worker:
-    build: .
-    command: ["python", "-m", "arq", "src.worker.settings.WorkerSettings"]
-    env_file: .env
-    environment:
-      REDIS_URL: redis://redis:6379/0
-    depends_on:
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-m", "arq", "src.worker.settings.WorkerSettings", "--check"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-    restart: unless-stopped
 
   api:
     profiles: ["api"]
