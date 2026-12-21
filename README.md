@@ -55,7 +55,6 @@ curl -c cookies.txt -b cookies.txt \
 - [Segurança e limites](docs/security.md)
 - [Fluxo do agente e ferramentas MCP](docs/mcp.md)
 - [Arquitetura](docs/architecture.md)
-- [Worker em segundo plano](docs/worker.md)
 - [Observabilidade](docs/observability.md)
 - [Testes](docs/testing.md)
 - [Docker e deploy](docs/deployment.md)
@@ -72,6 +71,5 @@ src/
 ├── llm/            Integração Groq
 ├── mcp/            Cliente e adaptação das ferramentas
 ├── observability/  Logs, métricas e Langfuse
-├── security/       Guardrails e limites
-└── worker/         Worker ARQ e cache
+└── security/       Guardrails e limites
 ```

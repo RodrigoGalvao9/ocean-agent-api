@@ -43,6 +43,5 @@ src/
 ├── llm/            Inicialização do Groq
 ├── mcp/            Cliente MCP e adaptação das ferramentas
 ├── observability/  Logging, métricas e tracing
-├── security/       Limites e validações
-└── worker/         Worker ARQ
+└── security/       Limites e validações
 ```
