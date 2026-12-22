@@ -267,7 +267,7 @@ sortedcontainers==2.4.0
     # via fakeredis
 sse-starlette==3.7.1
     # via mcp
-starlette==1.10.0
+starlette==1.11.1
     # via
     #   fastapi
     #   mcp
