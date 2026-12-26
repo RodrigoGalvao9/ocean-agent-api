@@ -83,7 +83,7 @@ def test_conversations_are_isolated_between_clients(client):
     assert client.get(f"/api/v1/conversations/{conversation_id}").status_code == 404
     assert client.delete(f"/api/v1/conversations/{conversation_id}").status_code == 404
     # B também não consegue continuar a conversa de A
-    assert _chat(client, conversation_id=conversation_id).status_code == 400
+    assert _chat(client, conversation_id=conversation_id).status_code == 404
     client.cookies.clear()
     client.cookies.set("ocean_session", session_a)
     assert client.get(f"/api/v1/conversations/{conversation_id}").status_code == 200

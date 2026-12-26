@@ -1,7 +1,7 @@
 from time import perf_counter
 
 import structlog
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from langchain_core.messages import AIMessage, HumanMessage
 
 from src.api.dependencies import get_owner_id, rate_limit_chat
@@ -42,9 +42,13 @@ async def chat(
         if payload.conversation_id:
             conversation = await repository.get(payload.conversation_id, owner_id)
             if conversation is None:
-                raise GuardrailError("conversation_id does not exist")
+                raise HTTPException(status_code=404, detail="conversation not found")
+            # Fail before spending an LLM call if the finished turn would not fit.
+            await repository.ensure_capacity(conversation.id, 2)
+            created = False
         else:
             conversation = await repository.create(owner_id)
+            created = True
 
         history = [
             HumanMessage(content=item.content)
@@ -54,32 +58,38 @@ async def chat(
             if item.role in (MessageRole.USER, MessageRole.ASSISTANT)
             and not (item.role is MessageRole.USER and is_blocked(item.content))
         ]
-        await repository.add_message(
-            conversation.id,
-            Message(role=MessageRole.USER, content=payload.message),
-        )
-        logger.info("agent.started", stage="agent_started", conversation_id=conversation.id)
+        try:
+            logger.info("agent.started", stage="agent_started", conversation_id=conversation.id)
 
-        agent = OceanAgent(settings, MCPClient(settings))
-        with trace_request(
-            name="ocean-chat",
-            session_id=conversation.id,
-            user_id=owner_id,
-            input_text=None,
-            tags=[settings.environment],
-        ) as trace:
-            result = await agent.run(payload.message, history=history)
-            trace.set_output({"status": "completed", "source_count": len(result.sources)})
+            agent = OceanAgent(settings, MCPClient(settings))
+            with trace_request(
+                name="ocean-chat",
+                session_id=conversation.id,
+                user_id=owner_id,
+                input_text=None,
+                tags=[settings.environment],
+            ) as trace:
+                result = await agent.run(payload.message, history=history)
+                trace.set_output({"status": "completed", "source_count": len(result.sources)})
 
-        sources = [source.model_dump(mode="json") for source in result.sources]
-        await repository.add_message(
-            conversation.id,
-            Message(
-                role=MessageRole.ASSISTANT,
-                content=result.text,
-                metadata={"sources": sources} if sources else {},
-            ),
-        )
+            sources = [source.model_dump(mode="json") for source in result.sources]
+            # The turn is stored only once it finished: a failed run leaves no orphan user message.
+            await repository.add_messages(
+                conversation.id,
+                [
+                    Message(role=MessageRole.USER, content=payload.message),
+                    Message(
+                        role=MessageRole.ASSISTANT,
+                        content=result.text,
+                        metadata={"sources": sources} if sources else {},
+                    ),
+                ],
+            )
+        except BaseException:
+            if created:
+                # Do not leak an empty conversation for a request that never produced an answer.
+                await repository.delete(conversation.id, owner_id)
+            raise
         duration_ms = round((perf_counter() - started) * 1000, 2)
         logger.info(
             "response.completed",
@@ -95,10 +105,6 @@ async def chat(
             sources=result.sources,
         )
     except GuardrailError as exc:
-        from fastapi import HTTPException
-
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ConfigurationError as exc:
-        from fastapi import HTTPException
-
         raise HTTPException(status_code=503, detail=str(exc)) from exc
