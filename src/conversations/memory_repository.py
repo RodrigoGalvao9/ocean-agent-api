@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from src.conversations.models import Conversation, Message
@@ -43,15 +44,32 @@ class InMemoryConversationRepository(ConversationRepository):
         items.sort(key=lambda c: c.updated_at, reverse=True)
         return [c.model_copy(deep=True) for c in items]
 
-    async def add_message(self, conversation_id: str, message: Message) -> Conversation:
+    def _require(self, conversation_id: str) -> Conversation:
         conversation = self._conversations.get(conversation_id)
         if conversation is None:
             raise KeyError(conversation_id)
-        if len(conversation.messages) >= self._max_messages:
+        return conversation
+
+    def _check_room(self, conversation: Conversation, count: int) -> None:
+        if len(conversation.messages) + count > self._max_messages:
             raise GuardrailError(
                 "esta conversa atingiu o limite de mensagens; inicie uma nova conversa"
             )
-        conversation.messages.append(message)
+
+    async def ensure_capacity(self, conversation_id: str, count: int = 2) -> None:
+        """Fails fast, before the agent runs, if `count` more messages would not fit."""
+        self._check_room(self._require(conversation_id), count)
+
+    async def add_message(self, conversation_id: str, message: Message) -> Conversation:
+        return await self.add_messages(conversation_id, [message])
+
+    async def add_messages(
+        self, conversation_id: str, messages: Sequence[Message]
+    ) -> Conversation:
+        """Appends all messages or none: a turn is never stored half-way."""
+        conversation = self._require(conversation_id)
+        self._check_room(conversation, len(messages))
+        conversation.messages.extend(messages)
         conversation.updated_at = datetime.now(UTC)
         return conversation.model_copy(deep=True)
 

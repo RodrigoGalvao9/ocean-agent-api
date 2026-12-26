@@ -38,3 +38,26 @@ async def test_repository_enforces_owner_and_caps():
 
     await repository.create("carol")  # passa de 2: a mais antiga sai
     assert len(await repository.list()) == 2
+
+
+@pytest.mark.asyncio
+async def test_add_messages_is_atomic_and_capacity_is_checked_for_the_whole_turn():
+    from src.core.exceptions import GuardrailError
+
+    repository = InMemoryConversationRepository(max_messages_per_conversation=3)
+    conversation = await repository.create()
+    turn = [
+        Message(role=MessageRole.USER, content="q"),
+        Message(role=MessageRole.ASSISTANT, content="a"),
+    ]
+    await repository.ensure_capacity(conversation.id, 2)
+    await repository.add_messages(conversation.id, turn)
+
+    # 2 stored, cap 3: one more message fits, a full turn (2) does not.
+    await repository.ensure_capacity(conversation.id, 1)
+    with pytest.raises(GuardrailError):
+        await repository.ensure_capacity(conversation.id, 2)
+    with pytest.raises(GuardrailError):
+        await repository.add_messages(conversation.id, turn)
+    stored = await repository.get(conversation.id)
+    assert [m.content for m in stored.messages] == ["q", "a"]
