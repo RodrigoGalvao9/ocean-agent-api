@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     openrouter_refiner_enabled: bool = True
     openrouter_refiner_timeout_seconds: float = 8.0
     openrouter_validator_timeout_seconds: float = 15.0
+    # Quando o validador falha ou expira: False = a resposta segue sem a revisão (a revisão
+    # determinística continua valendo); True = a resposta complexa é recusada.
+    openrouter_validator_fail_closed: bool = False
     history_keep_messages: int = 4
     history_summary_chars: int = 600
     rag_top_k: int = 5

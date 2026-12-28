@@ -5,6 +5,7 @@ O servidor MCP devolve, em toda ferramenta, `source`, `source_url`, `retrieved_a
 Aqui esses campos viram uma lista de fontes para o frontend e um rodapé de atribuição.
 """
 
+import json
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -26,6 +27,20 @@ class SourceRef(BaseModel):
     limitations: list[str] = Field(default_factory=list)
 
 
+# Evidence handed to the response validator. It is a size-capped copy of what each tool returned,
+# kept apart from SourceRef so it never reaches the frontend.
+MAX_EVIDENCE_CHARS_PER_TOOL = 2_500
+MAX_EVIDENCE_CHARS_TOTAL = 8_000
+MAX_EVIDENCE_ITEMS = 6
+
+
+class ToolEvidence(BaseModel):
+    tool: str
+    source: str
+    status: str | None = None
+    data: str  # JSON, truncated
+
+
 def _text(value: Any) -> str | None:
     return value if isinstance(value, str) and value.strip() else None
 
@@ -35,6 +50,7 @@ class SourceRecorder:
 
     def __init__(self) -> None:
         self._sources: dict[tuple[str, str | None], SourceRef] = {}
+        self._evidence: list[ToolEvidence] = []
 
     def record(self, tool_name: str, payload: Any) -> None:
         if not isinstance(payload, dict):
@@ -58,6 +74,34 @@ class SourceRecorder:
             else [],
         )
         self._sources.setdefault((ref.name, ref.url), ref)
+        self._record_evidence(tool_name, ref, payload.get("data"))
+
+    def _record_evidence(self, tool_name: str, ref: SourceRef, data: Any) -> None:
+        if data in (None, "", [], {}) or len(self._evidence) >= MAX_EVIDENCE_ITEMS:
+            return
+        try:
+            serialized = json.dumps(data, ensure_ascii=False, default=str)
+        except (TypeError, ValueError):
+            return
+        if len(serialized) > MAX_EVIDENCE_CHARS_PER_TOOL:
+            serialized = serialized[:MAX_EVIDENCE_CHARS_PER_TOOL] + "…[truncated]"
+        self._evidence.append(
+            ToolEvidence(tool=tool_name, source=ref.name, status=ref.status, data=serialized)
+        )
+
+    @property
+    def evidence(self) -> list[ToolEvidence]:
+        """Tool data for the validator, capped in total size (earliest calls first)."""
+        kept: list[ToolEvidence] = []
+        remaining = MAX_EVIDENCE_CHARS_TOTAL
+        for item in self._evidence:
+            if remaining <= 0:
+                break
+            if len(item.data) > remaining:
+                item = item.model_copy(update={"data": item.data[:remaining] + "…[truncated]"})
+            kept.append(item)
+            remaining -= len(item.data)
+        return kept
 
     @property
     def sources(self) -> list[SourceRef]:

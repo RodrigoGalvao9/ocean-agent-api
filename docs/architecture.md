@@ -30,7 +30,7 @@ pergunta
 
 O histórico longo é resumido localmente antes de ser enviado aos modelos. O refinador só é chamado para perguntas ambíguas ou continuadas. Consultas claras seguem diretamente para o Groq e o MCP.
 
-As respostas complexas usam uma única tentativa de validação/correção. Falhas ou timeouts do refinador e do Validador não interrompem o fluxo principal.
+As respostas complexas usam uma única tentativa de validação/correção. O Validador recebe a resposta, os metadados das fontes e uma cópia limitada dos dados devolvidos pelas ferramentas, e por isso consegue conferir números, horários e datas. Falhas ou timeouts do refinador não interrompem o fluxo principal. Se o Validador falhar, a resposta segue sem essa revisão (padrão, `OPENROUTER_VALIDATOR_FAIL_CLOSED=false`) ou é recusada (`true`); a métrica `ocean_response_validations_total{result="unavailable"}` registra os casos.
 
 ## Estrutura
 
