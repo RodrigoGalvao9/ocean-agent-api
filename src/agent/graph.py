@@ -209,6 +209,7 @@ class OceanAgent:
                             text,
                             recorder.sources,
                             config={**config, "run_name": "response-validator"},
+                            evidence=recorder.evidence,
                         )
                         LLM_STAGE_LATENCY.labels(stage="validator").observe(
                             perf_counter() - stage_started
@@ -220,6 +221,12 @@ class OceanAgent:
                         )
                         if review.reason == "validador_indisponivel":
                             RESPONSE_VALIDATIONS.labels(result="unavailable").inc()
+                            if self.settings.openrouter_validator_fail_closed:
+                                rejected = True
+                                text = (
+                                    "Não consegui confirmar esta resposta com segurança "
+                                    "com os dados disponíveis."
+                                )
                         elif review.approved:
                             RESPONSE_VALIDATIONS.labels(result="approved").inc()
                         else:

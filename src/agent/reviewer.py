@@ -6,7 +6,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
-from src.core.sources import SourceRef
+from src.core.sources import SourceRef, ToolEvidence
 
 logger = structlog.get_logger()
 
@@ -78,11 +78,15 @@ async def validate_complex_response(
     answer: str,
     sources: list[SourceRef],
     config: RunnableConfig | None = None,
+    evidence: list[ToolEvidence] | None = None,
 ) -> ResponseReview:
     prompt = """Você é um revisor factual para um assistente marítimo brasileiro.
 
 A resposta será aprovada somente se:
 - responde à pergunta original e não introduz fatos fora das fontes;
+- todo número, horário, data e nome de local citado confere com os "Dados retornados pelas
+  ferramentas"; valor que contradiz esses dados reprova a resposta, e valor que não aparece
+  neles é fato fora das fontes;
 - usa corretamente local, data e hora;
 - preserva status stale, partial ou unavailable quando presente;
 - menciona limitações relevantes;
@@ -91,7 +95,8 @@ A resposta será aprovada somente se:
 - não inventa fonte, número ou recomendação.
 
 Não tenha preferência estilística. Em caso de dúvida, reprove.
-Se puder corrigir sem inventar, forneça corrected_answer.
+Se não houver dados das ferramentas para conferir um valor, não aprove esse valor.
+Se puder corrigir sem inventar, usando apenas os dados fornecidos, forneça corrected_answer.
 Caso contrário, deixe corrected_answer vazio.
 Retorne somente a estrutura solicitada."""
 
@@ -106,6 +111,13 @@ Retorne somente a estrutura solicitada."""
         }
         for source in sources[:5]
     ]
+    evidence_context = (
+        "\n".join(
+            f"- {item.tool} ({item.source}, status={item.status}): {item.data}"
+            for item in evidence or []
+        )
+        or "(nenhum dado estruturado foi retornado)"
+    )
     try:
         structured = llm.with_structured_output(ResponseReview)
         result = await structured.ainvoke(
@@ -115,7 +127,8 @@ Retorne somente a estrutura solicitada."""
                     content=(
                         f"Pergunta:\n{question[:400]}\n\n"
                         f"Resposta:\n{answer[:4000]}\n\n"
-                        f"Fontes consultadas:\n{source_context}"
+                        f"Fontes consultadas:\n{source_context}\n\n"
+                        f"Dados retornados pelas ferramentas:\n{evidence_context}"
                     )
                 ),
             ],
