@@ -20,6 +20,7 @@ jobs:
       matrix:
         python-version:
           - "3.12"
+          - "3.14"  # the version the Docker image and requirements.txt use
 
     steps:
       - name: Checkout repository
