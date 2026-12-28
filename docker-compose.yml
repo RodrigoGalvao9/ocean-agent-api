@@ -1,6 +1,6 @@
 # Infra local do Ocean: Redis + Prometheus + Grafana.
 #
-#   docker compose up -d                 # Redis, Prometheus, Grafana
+#   docker compose up -d                 # Redis, Prometheus, Grafana (needs GRAFANA_ADMIN_PASSWORD in .env)
 #   docker compose --profile api up -d   # inclui a API em container (opcional)
 #
 # Por padrão a API roda no seu terminal (uvicorn), com REDIS_URL=redis://localhost:6379/0.
@@ -23,7 +23,7 @@ services:
       retries: 10
 
   redis-insight:
-    image: redis/redisinsight:latest
+    image: redis/redisinsight:3.10.2
     container_name: ocean-agent-api-redis-insight
     restart: unless-stopped
     ports:
@@ -34,7 +34,10 @@ services:
     build: .
     env_file: .env
     environment:
+      # Override .env: inside the container "localhost" is the container itself.
+      ENVIRONMENT: development
       REDIS_URL: redis://redis:6379/0
+      MCP_SERVER_URL: http://host.docker.internal:8001/mcp
       PORT: "8000"
     ports:
       - "8000:8000"
@@ -46,7 +49,7 @@ services:
     restart: unless-stopped
 
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.16.0
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
@@ -57,10 +60,10 @@ services:
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana-oss:latest
+    image: grafana/grafana-oss:12.4.3
     environment:
       GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
     volumes:

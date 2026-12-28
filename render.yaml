@@ -1,0 +1,41 @@
+# Blueprint da API. O MCP e o Key Value (Redis) têm o próprio blueprint/serviço e devem estar
+# na MESMA região (a Internal URL do Redis só funciona na mesma região).
+services:
+  - type: web
+    name: ocean-agent-api
+    runtime: docker
+    plan: free
+    # region: oregon
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: CORS_ORIGINS
+        value: https://rodrigogalvao9.github.io
+      - key: MCP_SERVER_URL
+        sync: false
+      # Mesmo valor que o MCP usa em MCP_AUTH_TOKEN.
+      - key: MCP_AUTH_TOKEN
+        sync: false
+      - key: CONVERSATION_SESSION_SECRET
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      # Internal URL do Key Value.
+      - key: REDIS_URL
+        sync: false
+      - key: METRICS_TOKEN
+        sync: false
+      - key: LANGFUSE_PUBLIC_KEY
+        sync: false
+      - key: LANGFUSE_SECRET_KEY
+        sync: false
+      - key: LANGFUSE_HOST
+        sync: false
