@@ -9,7 +9,7 @@
 
 services:
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     # volatile-lru: só expulsa chaves com TTL (contadores de limite e cache de coletas).
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-lru"]
     ports:
