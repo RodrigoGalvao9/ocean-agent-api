@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 import re
+import unicodedata
 from typing import Literal
 
 import structlog
@@ -21,38 +22,59 @@ MARINE_TERM_NORMALIZATION = (
     (re.compile(r"\bmar(?:é)?\s+baixa\b", re.IGNORECASE), "baixamar"),
 )
 
-COMPLEX_MARKERS = (
-    "compar",
-    "diferen",
-    " entre ",
-    "versus",
-    " x ",
-    "primeiro",
-    "mais alto",
-    "mais baixo",
+def _fold(text: str) -> str:
+    """Lowercase and strip accents, so "maré", "MARÉ" and "mare" match the same pattern."""
+    decomposed = unicodedata.normalize("NFKD", text.lower())
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def _any(patterns: Sequence[re.Pattern[str]], text: str) -> bool:
+    return any(pattern.search(text) for pattern in patterns)
+
+
+# Route patterns run on the folded text and use word boundaries, so "mar" never matches inside
+# "marina" or "amar", and "x" or "entre" alone no longer make a question "complex" (which costs
+# an extra validator call).
+COMPLEX_PATTERNS = tuple(
+    re.compile(pattern)
+    for pattern in (
+        r"\bcompar\w*",
+        r"\bdiferen\w*",
+        r"\bversus\b",
+        r"\bvs\b",
+        r"\bmais (?:alto|baixo)s?\b",
+    )
+)
+# "Santos x Recife": a bare "x" only counts between two capitalised words in the original text.
+COMPLEX_VERSUS_X = re.compile(r"\b[A-ZÀ-Ý]\w+ x [A-ZÀ-Ý]\w+")
+
+KNOWLEDGE_PATTERNS = tuple(
+    re.compile(pattern)
+    for pattern in (
+        # "o que esperar do mar amanhã" is a forecast, not a concept: only definition forms count.
+        r"\bo ?que (?:e|sao|significa\w*|quer dizer)\b",
+        r"\bsignifica\w*",
+        r"\bconceito\b",
+        r"\bcomo funciona\w*",
+        r"\bexpli(?:que|ca|car)\b",
+    )
 )
 
-KNOWLEDGE_MARKERS = (
-    "o que ",
-    "oque ",
-    "significa",
-    "conceito",
-    "como funciona",
-    "explique",
-)
-
-LIVE_DATA_MARKERS = (
-    "maré",
-    "preamar",
-    "baixamar",
-    "onda",
-    "vento",
-    "mar ",
-    "defeso",
-    "pesca",
-    "embarca",
-    "navio",
-    "porto",
+LIVE_DATA_PATTERNS = tuple(
+    re.compile(pattern)
+    for pattern in (
+        r"\bmares?\b",
+        r"\bmar\b",
+        r"\bpreamar\b",
+        r"\bbaixamar\b",
+        r"\bondas?\b",
+        r"\bventos?\b",
+        r"\bdefeso\b",
+        r"\bpesc\w*",
+        r"\bembarc\w*",
+        r"\bnavios?\b",
+        r"\bportos?\b",
+    )
 )
 
 AMBIGUITY_MARKERS = (
@@ -109,13 +131,13 @@ def needs_llm_refinement(message: str, history: Sequence[BaseMessage] = ()) -> b
 
 def deterministic_refinement(message: str) -> RefinedQuestion:
     normalized = normalize_marine_terms(message)
-    lowered = normalized.lower()
+    folded = _fold(normalized)
 
-    if any(marker in lowered for marker in COMPLEX_MARKERS):
+    if _any(COMPLEX_PATTERNS, folded) or COMPLEX_VERSUS_X.search(normalized):
         route: Literal["simple", "live_data", "knowledge", "complex"] = "complex"
-    elif any(marker in lowered for marker in KNOWLEDGE_MARKERS):
+    elif _any(KNOWLEDGE_PATTERNS, folded):
         route = "knowledge"
-    elif any(marker in lowered for marker in LIVE_DATA_MARKERS):
+    elif _any(LIVE_DATA_PATTERNS, folded):
         route = "live_data"
     else:
         route = "simple"
@@ -175,7 +197,5 @@ Retorne somente a estrutura solicitada."""
         return RefinedQuestion.model_validate(result)
     except Exception:
         logger.warning("question.refiner_failed", stage="question_refiner", exc_info=True)
-        return RefinedQuestion(
-            intent="maritime",
-            refined_query=message,
-        )
+        # The route comes from the deterministic rules, not from a blind default.
+        return deterministic_refinement(message)
