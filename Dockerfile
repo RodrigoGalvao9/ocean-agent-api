@@ -1,5 +1,5 @@
 # Same Python minor as the one that compiled requirements.txt (see its header).
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
